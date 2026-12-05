@@ -51,8 +51,8 @@ def consultar_eventos(capital_input, fecha_inicio_input, fecha_fin_input):
         "Oslo": "Oslo", "Helsinki": "Helsinki", "Budapest": "Budapest"
     }
     capital = traduccion_capitales.get(capital_input.capitalize(), capital_input)
-    fecha_ini_api = datetime.strptime(fecha_inicio_input, "%d-%m-%Y").strftime("%Y-%m-%d")
-    fecha_fin_api = datetime.strptime(fecha_fin_input, "%d-%m-%Y").strftime("%Y-%m-%d")
+    fecha_ini_api = datetime.strptime(fecha_inicio_input, "%d/%m/%Y").strftime("%Y-%m-%d")
+    fecha_fin_api = datetime.strptime(fecha_fin_input, "%d/%m/%Y").strftime("%Y-%m-%d")
 
     url = "https://app.ticketmaster.com/discovery/v2/events.json"
     parametros = {
