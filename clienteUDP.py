@@ -34,6 +34,7 @@ while True:
     print("4. Monumentos y lugares de interés")
     print("5. Meteorología")
     print("6. Restaurantes")
+    print("7. Cambiar de capital europea")
     print("0. Salir")
 
     opcion = input("Elige una opción: ").strip()
@@ -51,6 +52,17 @@ while True:
         finally:
             clientSocket.close()
         break
+
+    if opcion == "7":
+        while True:
+            nueva_capital = input("\nIntroduce el nombre de la nueva capital europea (ej. París, Roma, Madrid, Berlín): ").strip()
+            if normalizar(nueva_capital) in CAPITALES_EUROPEAS:
+                capital = nueva_capital
+                print(f"✓ Capital cambiada a {capital.capitalize()}.")
+                break
+            print(f"✗ '{nueva_capital}' no es una capital europea. Inténtalo de nuevo.")
+        continue
+
     if opcion not in {"1", "2", "3", "4", "5", "6"}:
         print("Opción no válida.")
         continue

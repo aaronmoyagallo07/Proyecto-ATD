@@ -19,11 +19,17 @@ def normalizar(texto):
     )
 
 def buscar_alojamiento(capital, fecha_entrada, fecha_salida):
+    try:
+        f_ent_api = datetime.strptime(fecha_entrada.strip(), "%d/%m/%Y").strftime("%Y-%m-%d")
+        f_sal_api = datetime.strptime(fecha_salida.strip(), "%d/%m/%Y").strftime("%Y-%m-%d")
+    except ValueError:
+        return "✗ Formato de fecha incorrecto. Usa el formato DD/MM/AAAA (ej. 25/11/2026)."
+
     driver = webdriver.Chrome()
     driver.implicitly_wait(10)
     salida = [f"Buscando alojamiento en {capital} del {fecha_entrada} al {fecha_salida}...\n"]
     try:
-        url = f'https://www.airbnb.es/s/{capital}/homes?checkin={fecha_entrada}&checkout={fecha_salida}'
+        url = f'https://www.airbnb.es/s/{capital}/homes?checkin={f_ent_api}&checkout={f_sal_api}'
         driver.get(url)
         try:
             driver.find_element(By.CSS_SELECTOR, 'div[data-testid="main-cookies-banner-container"] button').click()
@@ -32,10 +38,20 @@ def buscar_alojamiento(capital, fecha_entrada, fecha_salida):
         time.sleep(3)
         alojamientos = driver.find_elements(By.CSS_SELECTOR, 'div[data-testid="card-container"]')
         for alojamiento in alojamientos[:5]:
-            zona = alojamiento.find_element(By.CSS_SELECTOR, 'div[data-testid="listing-card-title"]').text
-            nombre = alojamiento.find_element(By.CSS_SELECTOR, 'div[data-testid="listing-card-subtitle"]').text
+            titulo = alojamiento.find_element(By.CSS_SELECTOR, 'div[data-testid="listing-card-title"]').text
+            subtitulo = alojamiento.find_element(By.CSS_SELECTOR, 'div[data-testid="listing-card-subtitle"]').text
+
+            if ' en ' in titulo.lower():
+                zona = titulo
+                nombre = subtitulo
+            else:
+                zona = subtitulo
+                nombre = titulo
+
             bloque_precio = alojamiento.find_element(By.CSS_SELECTOR, 'div[data-testid="price-availability-row"]').text
-            precio = [linea for linea in bloque_precio.split('\n') if '€' in linea][0]
+            lineas_precio = [linea for linea in bloque_precio.split('\n') if '€' in linea]
+            precio = lineas_precio[0] if lineas_precio else bloque_precio.replace('\n', ' ')
+
             salida.append(f"Zona:   {zona}\nNombre: {nombre}\nPrecio: {precio}\n" + "-" * 40)
     finally:
         driver.quit()
@@ -43,43 +59,79 @@ def buscar_alojamiento(capital, fecha_entrada, fecha_salida):
 
 def consultar_eventos(capital_input, fecha_inicio_input, fecha_fin_input):
     traduccion_capitales = {
-        "Londres": "London", "París": "Paris", "Paris": "Paris", "Roma": "Rome",
-        "Berlín": "Berlin", "Berlin": "Berlin", "Viena": "Vienna", "Varsovia": "Warsaw",
-        "Atenas": "Athens", "Lisboa": "Lisbon", "Praga": "Prague", "Copenhague": "Copenhagen",
-        "Bruselas": "Brussels", "Dublín": "Dublin", "Dublin": "Dublin", "Estocolmo": "Stockholm",
-        "Ámsterdam": "Amsterdam", "Amsterdam": "Amsterdam", "Berna": "Bern", "Madrid": "Madrid",
-        "Oslo": "Oslo", "Helsinki": "Helsinki", "Budapest": "Budapest"
+        "Londres": "London", "París": "Paris", "Paris": "Paris",
+        "Roma": "Rome", "Berlín": "Berlin", "Berlin": "Berlin",
+        "Viena": "Vienna", "Varsovia": "Warsaw", "Atenas": "Athens",
+        "Lisboa": "Lisbon", "Praga": "Prague", "Copenhague": "Copenhagen",
+        "Bruselas": "Brussels", "Dublín": "Dublin", "Dublin": "Dublin",
+        "Estocolmo": "Stockholm", "Ámsterdam": "Amsterdam", "Amsterdam": "Amsterdam",
+        "Berna": "Bern", "Estambul": "Istanbul", "Ankara": "Ankara",
+        "Bucarest": "Bucharest", "Sofía": "Sofia", "Sofia": "Sofia",
+        "Belgrado": "Belgrade", "Zagreb": "Zagreb", "Liubliana": "Ljubljana",
+        "Bratislava": "Bratislava", "Reikiavik": "Reykjavik",
+        "Luxemburgo": "Luxembourg", "Mónaco": "Monaco", "Monaco": "Monaco",
+        "Madrid": "Madrid", "Oslo": "Oslo", "Helsinki": "Helsinki",
+        "Budapest": "Budapest", "Tallin": "Tallinn", "Riga": "Riga",
+        "Vilna": "Vilnius"
     }
-    capital = traduccion_capitales.get(capital_input.capitalize(), capital_input)
-    fecha_ini_api = datetime.strptime(fecha_inicio_input, "%d/%m/%Y").strftime("%Y-%m-%d")
-    fecha_fin_api = datetime.strptime(fecha_fin_input, "%d/%m/%Y").strftime("%Y-%m-%d")
 
+    capital = traduccion_capitales.get(capital_input.capitalize(), capital_input)
+
+    try:
+        fecha_inicio_dt = datetime.strptime(fecha_inicio_input.strip(), "%d/%m/%Y")
+        fecha_fin_dt = datetime.strptime(fecha_fin_input.strip(), "%d/%m/%Y")
+        fecha_inicio_api = fecha_inicio_dt.strftime("%Y-%m-%d")
+        fecha_fin_api = fecha_fin_dt.strftime("%Y-%m-%d")
+    except ValueError:
+        return "✗ Formato de fecha incorrecto. Usa el formato DD/MM/AAAA."
+
+    fecha_inicio = f'{fecha_inicio_api}T00:00:00Z'
+    fecha_fin = f'{fecha_fin_api}T23:59:59Z'
+
+    api_key = 'dDZuTLBZzWdOWeS08f2uByU2aGaabZT7'
     url = "https://app.ticketmaster.com/discovery/v2/events.json"
+
     parametros = {
         "city": capital,
-        "startDateTime": f"{fecha_ini_api}T00:00:00Z",
-        "endDateTime": f"{fecha_fin_api}T23:59:59Z",
-        "apikey": "dDZuTLBZzWdOWeS08f2uByU2aGaabZT7",
+        "startDateTime": fecha_inicio,
+        "endDateTime": fecha_fin,
+        "apikey": api_key,
         "size": 50
     }
+
     try:
         respuesta = requests.get(url, params=parametros)
         respuesta.raise_for_status()
         datos = respuesta.json()
+
         if "_embedded" in datos and "events" in datos["_embedded"]:
+            eventos = datos["_embedded"]["events"]
             salida = [f"\n--- Eventos encontrados en {capital} ---"]
-            vistos = set()
-            for ev in datos["_embedded"]["events"]:
-                nombre = ev.get("name")
-                if nombre in vistos:
+            eventos_vistos = set()
+
+            for evento in eventos:
+                nombre_evento = evento.get("name")
+                if nombre_evento in eventos_vistos:
                     continue
-                vistos.add(nombre)
-                fecha = ev.get("dates", {}).get("start", {}).get("localDate", "Fecha no disponible")
-                salida.append(f" Evento: {nombre} | Fecha: {fecha}")
+                eventos_vistos.add(nombre_evento)
+
+                fecha_evento_str = evento.get("dates", {}).get("start", {}).get("localDate")
+
+                if fecha_evento_str:
+                    fecha_evento = datetime.strptime(fecha_evento_str, "%Y-%m-%d")
+                    if fecha_inicio_dt <= fecha_evento <= fecha_fin_dt:
+                        salida.append(f" Evento: {nombre_evento} | Fecha: {fecha_evento_str}")
+
+            if len(salida) == 1:
+                return f"\nNo se han encontrado eventos en {capital} para el rango de fechas indicado."
             return "\n".join(salida)
-        return f"\nNo se han encontrado eventos en {capital} para el rango de fechas indicado."
+        else:
+            return f"\nNo se han encontrado eventos en {capital} para el rango de fechas indicado."
+
+    except requests.exceptions.HTTPError as e:
+        return f"Error HTTP en la solicitud: {e}"
     except Exception as e:
-        return f"Error al consultar eventos: {e}"
+        return f"Ocurrió un error inesperado: {e}"
 
 def obtener_transporte(ciudad):
     headers = {"User-Agent": "ProyectoATD/1.0 (contacto@upv.es)"}
